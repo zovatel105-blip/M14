@@ -23,6 +23,14 @@ const CarouselLayout = ({
   // 🎥 Video refs para controlar reproducción
   const videoRefs = useRef(new Map());
   
+  // 🎵 Detectar si hay música global asignada
+  // Si hay música global → videos muteados
+  // Si NO hay música global → videos con audio original (no muteados)
+  const hasGlobalMusic = !!(poll.music && poll.music.id);
+  const shouldMuteVideos = hasGlobalMusic;
+  
+  console.log(`🎵 CarouselLayout: hasGlobalMusic=${hasGlobalMusic}, shouldMuteVideos=${shouldMuteVideos}`);
+  
   // Detect mobile device with window resize handling
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   
