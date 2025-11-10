@@ -35,6 +35,8 @@ python-dotenv>=1.0.1
 
 # Audio processing (lightweight alternatives)
 pydub>=0.25.1
+librosa>=0.10.0
+soundfile>=0.12.0
 
 # Emergent integrations
 emergentintegrations
