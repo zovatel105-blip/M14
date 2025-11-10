@@ -255,6 +255,106 @@ def extract_audio_metadata(audio_path: str) -> Dict:
         logger.error(f"Error extracting metadata: {e}")
         return {}
 
+def extract_audio_from_video(video_path: str, output_dir: str, target_filename: str) -> Dict:
+    """
+    Extrae audio de un archivo de video usando FFmpeg
+    
+    Args:
+        video_path: Ruta del archivo de video
+        output_dir: Directorio donde guardar el audio extraído
+        target_filename: Nombre base para el archivo de audio (sin extensión)
+    
+    Returns:
+        Dict con información del audio extraído:
+        {
+            'audio_path': str,
+            'filename': str,
+            'duration': float,
+            'file_size': int,
+            'sample_rate': int,
+            'format': str
+        }
+    
+    Raises:
+        AudioProcessingError: Si hay error extrayendo el audio
+    """
+    try:
+        import subprocess
+        
+        # Crear directorio de salida si no existe
+        os.makedirs(output_dir, exist_ok=True)
+        
+        # Verificar que el video existe
+        if not os.path.exists(video_path):
+            raise AudioProcessingError(f"Video file not found: {video_path}")
+        
+        # Generar nombre de archivo de salida
+        output_path = os.path.join(output_dir, f"{target_filename}.mp3")
+        
+        # Obtener ruta de ffmpeg
+        ffmpeg_path = get_ffmpeg_path()
+        
+        logger.info(f"🎵 Extrayendo audio de video: {video_path}")
+        
+        # Comando FFmpeg para extraer audio
+        # -i: archivo de entrada
+        # -vn: sin video
+        # -acodec mp3: codec de audio MP3
+        # -ab: bitrate de audio
+        # -ar: sample rate
+        # -ac: número de canales (2 = stereo)
+        # -y: sobrescribir archivo de salida si existe
+        command = [
+            ffmpeg_path,
+            '-i', video_path,
+            '-vn',  # Sin video
+            '-acodec', 'libmp3lame',  # Codec MP3
+            '-ab', TARGET_BITRATE,  # Bitrate
+            '-ar', str(TARGET_SAMPLE_RATE),  # Sample rate
+            '-ac', '2',  # Stereo
+            '-y',  # Sobrescribir
+            output_path
+        ]
+        
+        # Ejecutar FFmpeg
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=60  # Timeout de 60 segundos
+        )
+        
+        if result.returncode != 0:
+            logger.error(f"❌ FFmpeg error: {result.stderr}")
+            raise AudioProcessingError(f"FFmpeg failed to extract audio: {result.stderr}")
+        
+        # Verificar que el archivo de audio se creó
+        if not os.path.exists(output_path):
+            raise AudioProcessingError("Audio extraction failed: output file not created")
+        
+        # Obtener información del audio extraído
+        audio = AudioSegment.from_file(output_path)
+        duration_seconds = len(audio) / 1000.0
+        file_size = os.path.getsize(output_path)
+        
+        logger.info(f"✅ Audio extraído exitosamente: {output_path} ({duration_seconds:.1f}s, {file_size/1024:.1f}KB)")
+        
+        return {
+            'audio_path': output_path,
+            'filename': f"{target_filename}.mp3",
+            'duration': duration_seconds,
+            'file_size': file_size,
+            'sample_rate': TARGET_SAMPLE_RATE,
+            'channels': 2,
+            'format': 'mp3'
+        }
+        
+    except subprocess.TimeoutExpired:
+        raise AudioProcessingError("Audio extraction timed out (>60s)")
+    except Exception as e:
+        logger.error(f"❌ Error extracting audio from video: {str(e)}")
+        raise AudioProcessingError(f"Error extracting audio from video: {str(e)}")
+
 def cleanup_temp_files(*file_paths):
     """
     Limpia archivos temporales
