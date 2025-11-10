@@ -209,7 +209,7 @@ const CarouselLayout = ({
                       className="w-full h-full object-cover object-center rounded-lg"
                       // ✅ FIXED: Play video for current slide when active
                       autoPlay={isActive && currentSlide === optionIndex}
-                      muted
+                      muted={shouldMuteVideos}
                       loop
                       playsInline
                       // 🚀 PERFORMANCE: Smart preloading for carousel
