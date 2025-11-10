@@ -6112,6 +6112,7 @@ async def create_poll(
                         "type": "original",  # Tipo especial para audio extraído de video
                         "source_video_id": first_video_option.id,
                         "privacy": "public",
+                        "is_video_audio": True,  # 🎵 BANDERA: Indica que es audio de video, no se debe reproducir con AudioManager
                         "created_at": datetime.utcnow(),
                         "updated_at": datetime.utcnow()
                     }
