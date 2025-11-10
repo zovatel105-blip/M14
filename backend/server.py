@@ -6005,6 +6005,13 @@ async def create_poll(
 ):
     """Create a new poll"""
     
+    # 🎵 CARRUSEL AUDIO: Detectar si es layout carrusel sin música global
+    is_carousel = poll_data.layout == "off"
+    has_global_music = poll_data.music_id is not None
+    extracted_audio_id = None
+    
+    logger.info(f"🎠 Creating poll - Layout: {poll_data.layout}, Has music: {has_global_music}")
+    
     # Create poll options
     options = []
     for i, option_data in enumerate(poll_data.options):
