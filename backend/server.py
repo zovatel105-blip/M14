@@ -6045,13 +6045,101 @@ async def create_poll(
             print(f"DEBUG: Error validating mentioned users: {e}")
             valid_mentioned_users = []
 
+    # 🎵 CARRUSEL AUDIO: Extraer audio de videos si es carrusel sin música global
+    final_music_id = poll_data.music_id
+    
+    if is_carousel and not has_global_music:
+        logger.info("🎵 Carrusel sin música global - buscando videos con audio")
+        
+        # Buscar el primer video en las opciones
+        first_video_option = None
+        for option in options:
+            if option.media_type == "video" and option.media_url:
+                first_video_option = option
+                break
+        
+        if first_video_option:
+            try:
+                from audio_utils import extract_audio_from_video, get_unique_filename
+                
+                logger.info(f"🎥 Extrayendo audio del video: {first_video_option.media_url}")
+                
+                # La URL del video es algo como: /uploads/general/video_123.mp4
+                # Necesitamos la ruta completa del archivo
+                video_url = first_video_option.media_url
+                if video_url.startswith('/uploads/'):
+                    video_path_str = f"/app/backend{video_url}"
+                elif video_url.startswith('/api/uploads/'):
+                    video_path_str = f"/app/backend{video_url.replace('/api', '')}"
+                else:
+                    video_path_str = video_url
+                
+                video_path = Path(video_path_str)
+                
+                if video_path.exists():
+                    # Directorio de salida para el audio extraído
+                    audio_output_dir = Path("/app/backend/uploads/audio")
+                    audio_output_dir.mkdir(parents=True, exist_ok=True)
+                    
+                    # Nombre único para el audio
+                    audio_filename = f"original_{current_user.id}_{uuid.uuid4().hex[:8]}"
+                    
+                    # Extraer audio del video
+                    audio_info = extract_audio_from_video(
+                        str(video_path),
+                        str(audio_output_dir),
+                        audio_filename
+                    )
+                    
+                    logger.info(f"✅ Audio extraído: {audio_info['filename']} ({audio_info['duration']:.1f}s)")
+                    
+                    # Crear registro en user_audio collection
+                    audio_id = f"user_audio_{uuid.uuid4()}"
+                    audio_public_url = f"/api/uploads/audio/{audio_info['filename']}"
+                    
+                    user_audio_doc = {
+                        "id": audio_id,
+                        "user_id": current_user.id,
+                        "title": f"Original Audio - {current_user.display_name or current_user.username}",
+                        "artist": current_user.display_name or current_user.username,
+                        "filename": audio_info['filename'],
+                        "file_path": audio_info['audio_path'],
+                        "file_size": audio_info['file_size'],
+                        "duration": audio_info['duration'],
+                        "format": audio_info['format'],
+                        "preview_url": audio_public_url,
+                        "waveform": [],  # Se puede generar después si es necesario
+                        "type": "original",  # Tipo especial para audio extraído de video
+                        "source_video_id": first_video_option.id,
+                        "privacy": "public",
+                        "created_at": datetime.utcnow(),
+                        "updated_at": datetime.utcnow()
+                    }
+                    
+                    # Insertar en base de datos
+                    await db.user_audio.insert_one(user_audio_doc)
+                    
+                    # Usar este audio como música del poll
+                    final_music_id = audio_id
+                    extracted_audio_id = audio_id
+                    
+                    logger.info(f"🎵 Audio del video registrado como música: {audio_id}")
+                    
+                else:
+                    logger.warning(f"⚠️ Video no encontrado en: {video_path}")
+                    
+            except Exception as e:
+                logger.error(f"❌ Error extrayendo audio del video: {str(e)}")
+                # Continuar sin audio extraído - no es un error fatal
+                pass
+
     # Create poll
     poll = Poll(
         title=poll_data.title,
         author_id=current_user.id,
         description=poll_data.description,
         options=[opt.model_dump() for opt in options],  # Store as dict in MongoDB - Pydantic v2
-        music_id=poll_data.music_id,
+        music_id=final_music_id,  # Usar música global o audio extraído
         tags=poll_data.tags,
         category=poll_data.category,
         mentioned_users=valid_mentioned_users,  # Only save validated user IDs
